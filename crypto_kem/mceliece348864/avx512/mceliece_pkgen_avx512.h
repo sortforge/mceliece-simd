@@ -151,12 +151,14 @@ static inline void mc512_inv_small_gf2(uint8_t Ainv[5], const uint8_t A_in[5], i
     for (i = 0; i < blk_k; i++) {
         for (j = i + 1; j < blk_k; j++) {
             uint8_t m = (uint8_t)(0u - (uint8_t)((~(A[i] >> i)) & (A[j] >> i) & 1u));
+            __asm__ __volatile__("" : "+r"(m));
             A[i] ^= A[j] & m;
             Ainv[i] ^= Ainv[j] & m;
         }
         for (j = 0; j < blk_k; j++) {
             if (j != i) {
                 uint8_t m = (uint8_t)(0u - (uint8_t)((A[j] >> i) & 1u));
+                __asm__ __volatile__("" : "+r"(m));
                 A[j] ^= A[i] & m;
                 Ainv[j] ^= Ainv[i] & m;
             }
@@ -182,6 +184,7 @@ static inline void mc512_mul5x5_u32(uint32_t p[5], const uint8_t Ainv[5], const 
 #endif
         for (j = 0; j < blk_k; j++) {
             uint32_t m = 0u - (uint32_t)((row >> j) & 1u);
+            __asm__ __volatile__("" : "+r"(m));
             acc ^= g[j] & m;
         }
         p[i] = acc;
@@ -355,8 +358,10 @@ static MC512_NOINLINE int mc512_m4ri_find_pivots(
 #endif
         for (r = b + p + 1; r < PK_NROWS; r++) {
             uint8_t hit = (uint8_t)(((Cw[r] >> p) & 1u) & need);
+            __asm__ __volatile__("" : "+r"(hit));
             uint16_t m16 = (uint16_t)(0u - (uint16_t)hit);
             uint8_t m8 = (uint8_t)(0u - hit);
+            __asm__ __volatile__("" : "+r"(m16), "+r"(m8));
             picked_r  = (uint16_t)((picked_r & ~m16) | ((uint16_t)r & m16));
             picked_cw = (uint8_t)((picked_cw & ~m8) | (Cw[r] & m8));
             picked_c0 = (uint8_t)((picked_c0 & ~m8) | (C[r] & m8));
@@ -379,6 +384,7 @@ static MC512_NOINLINE int mc512_m4ri_find_pivots(
 #endif
         for (r = b + p + 1; r < PK_NROWS; r++) {
             uint8_t m8 = (uint8_t)(0u - (uint8_t)((Cw[r] >> p) & 1u));
+            __asm__ __volatile__("" : "+r"(m8));
             Cw[r] ^= piv_row & m8;
         }
     }
