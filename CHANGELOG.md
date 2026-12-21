@@ -1,13 +1,13 @@
 # Changelog
 
-All notable changes to `mceliece-simd` are documented in this file.
+All notable changes to mceliece-simd are documented in this file.
 
-## [0.1.0] - 2026-12-21
+## 0.1.0 - 2026-12-21
 
 ### Added
-- Standalone C99 library (`libmceliece_simd.a`) with clean public header `include/mceliece_simd.h`, `Makefile`, `CMakeLists.txt`, and `pkg-config` file.
-- Zero-dependency `no_std` Rust crate (`mceliece-simd`) with optional `alloc` key wrappers, `Drop` zeroization, redacted `Debug`, and strict `clippy::pedantic` lints.
-- Four Classic McEliece Round-4 parameter sets (`mceliece348864`, `mceliece348864f`, `mceliece6688128`, `mceliece6688128f`) with runtime-dispatched x86-64 AVX-512 and ARM64 NEON backends.
-- Eight self-contained drop-in eBACS/SUPERCOP packages under `crypto_kem/`.
-- Lean 4.37.0 formal proofs (`McElieceAvx512`, `BenesRadix4`, `McElieceNeonBenes`) with zero-axiom-leak checking.
-- Constant-time disassembly, vector-spill, Valgrind TIMECOP, and SUPERCOP golden-checksum verification scripts.
+- Standalone zero-dependency C99 library with runtime AVX-512 and ARM64 NEON dispatch, Makefile, CMake, and pkg-config support.
+- Zero-dependency no_std Rust crate with optional alloc key wrappers, drop zeroization, and strict pedantic lints.
+- Four Classic McEliece parameter sets: mceliece348864, mceliece348864f, mceliece6688128, and mceliece6688128f.
+- Eight self-contained drop-in eBACS/SUPERCOP packages under crypto_kem.
+- Standalone Lean 4 proofs for field identities and Beneš routing schedules.
+- Disassembly, vector-spill, Valgrind TIMECOP, and SUPERCOP golden-checksum verification scripts.
