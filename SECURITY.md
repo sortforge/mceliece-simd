@@ -9,7 +9,7 @@ mceliece-simd implements Classic McEliece key generation, encapsulation, and dec
 
 ## Verification
 
-- **Disassembly & spill audits:** `make audit` checks compiled library objects (`mceliece_shake256.o`, `mceliece_sort.o`, and backend KEM objects) plus all 192 standalone SUPERCOP AVX-512 objects across GCC and Clang (`-O3` and `-Os`) against the constant-time ISA allowlist (zero variable-time instructions, zero EVEX masked memory operands), zero vector stack spills, and strict symbol namespacing.
+- **Disassembly & spill audits:** `make audit` runs `audit_ct_binary.py` on compiled library objects (`mceliece_shake256.o`, `mceliece_sort.o`, and backend KEM objects) to check for disallowed variable-time instructions and masked memory operands, and runs `audit_mceliece_ct.py` on all 192 standalone SUPERCOP AVX-512 objects across GCC and Clang (`-O3` and `-Os`) to verify zero disallowed instructions, zero EVEX masked memory operands, zero vector stack spills, and strict symbol namespacing.
 - **Dynamic taint tracking:** `scripts/verify_timecop.py` runs Valgrind TIMECOP across keypair, encapsulation, valid decapsulation, and tampered-ciphertext implicit rejection, alongside a negative control confirming missing `crypto_declassify` annotations are caught.
 - **Sanitizers & KAT parity:** Clang AddressSanitizer + UndefinedBehaviorSanitizer and bit-exact SUPERCOP `checksumsmall` / `checksumbig` checks cover all four parameter sets.
 - **Formal proofs:** Lean 4 proofs in [proofs/](proofs/README.md) cover GF arithmetic identities and Beneš routing schedules with zero `sorry`, `admit`, or custom axioms.

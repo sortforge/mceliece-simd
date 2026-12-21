@@ -360,6 +360,8 @@ macro_rules! define_param_module {
 
             /// Generates a heap-backed keypair without placing large keys on the stack.
             ///
+            /// A panicking `rng` callback aborts the process rather than unwinding across FFI.
+            ///
             /// # Errors
             ///
             /// Returns [`Error::UnsupportedCpu`] or [`Error::RngFailed`].
@@ -381,6 +383,8 @@ macro_rules! define_param_module {
             }
 
             /// Encapsulates a shared secret against a [`PublicKey`].
+            ///
+            /// A panicking `rng` callback aborts the process rather than unwinding across FFI.
             ///
             /// # Errors
             ///
