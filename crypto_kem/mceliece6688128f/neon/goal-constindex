@@ -1,0 +1,1 @@
+Constant-time baseline ARMv8-A NEON implementation audited via audit_ct_binary.py (zero secret-dependent branches or memory indexing).

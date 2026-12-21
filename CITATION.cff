@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "mceliece-simd: Constant-time SIMD Classic McEliece KEM (AVX-512 and ARM64 NEON)"
+message: "If you use mceliece-simd in academic work or benchmarks, please cite it as below."
+type: software
+version: 0.1.0
+date-released: 2026-12-21
+license:
+  - MIT
+  - Apache-2.0
+repository-code: "https://github.com/sortforge/mceliece-simd"
+authors:
+  - family-names: Totomanov
+    given-names: Anton
+    orcid: "https://orcid.org/0009-0006-9055-602X"
+keywords:
+  - classic-mceliece
+  - post-quantum-cryptography
+  - constant-time
+  - simd
+  - avx512
+  - neon
+  - lean4

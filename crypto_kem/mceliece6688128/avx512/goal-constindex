@@ -1,0 +1,1 @@
+Addresses reviewed 2026-12-21; zero secret-dependent memory accesses or EVEX masked memory ops (Valgrind TIMECOP + audit_ct_binary.py).

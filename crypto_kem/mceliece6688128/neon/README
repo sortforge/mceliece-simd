@@ -1,0 +1,5 @@
+Clean-slate 32-Q-register baseline ARMv8-A NEON Classic McEliece SUPERCOP KEM.
+Uses NEON vbsl/bit cswap Benes network, vendored ttsort NEON int32 controlbits,
+register-resident 128-bit bitsliced GF(2^m) arithmetic, additive FFT, Berlekamp-Massey,
+and pinned Gaussian elimination. Zero SVE/SHA3 extensions required.
+License: MIT OR Apache-2.0.

@@ -1,0 +1,11 @@
+name = "mceliece_simd_proofs"
+version = "0.1.0"
+defaultTargets = ["McElieceSimdProofs"]
+
+[[lean_lib]]
+name = "McElieceSimdProofs"
+roots = [
+  "McElieceAvx512",
+  "BenesRadix4",
+  "McElieceNeonBenes",
+]

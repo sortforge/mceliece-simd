@@ -1,0 +1,5 @@
+Classic McEliece (mceliece348864f/avx512) - Baseline AVX-512 (avx512f+vl+dq+bw)
+Constant-time in-register M4RI (port-balanced k=5+5+1 vpermi2d+vpternlogd) pk_gen,
+fused w<=7 sort-free 4-ZMM + crypto_sort_int32/uint16 controlbits, zero-transpose Benes,
+and pure-register vpshufb nibble-LUT Berlekamp-Massey.
+License: MIT OR Apache-2.0.

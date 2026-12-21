@@ -1,0 +1,65 @@
+[package]
+name = "mceliece-simd"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+license = "MIT OR Apache-2.0"
+description = "Constant-time SIMD Classic McEliece KEM (AVX-512 and ARM64 NEON)"
+homepage = "https://github.com/sortforge/mceliece-simd"
+repository = "https://github.com/sortforge/mceliece-simd"
+documentation = "https://docs.rs/mceliece-simd"
+readme = "README.md"
+build = "rust/build.rs"
+include = [
+    "include/**",
+    "src/mceliece_dispatch.c",
+    "src/mceliece_shake256.c",
+    "src/mceliece_sort.c",
+    "src/shim/**",
+    "crypto_kem/mceliece348864/avx512/**",
+    "crypto_kem/mceliece348864/neon/**",
+    "crypto_kem/mceliece348864f/avx512/**",
+    "crypto_kem/mceliece348864f/neon/**",
+    "crypto_kem/mceliece6688128/avx512/**",
+    "crypto_kem/mceliece6688128/neon/**",
+    "crypto_kem/mceliece6688128f/avx512/**",
+    "crypto_kem/mceliece6688128f/neon/**",
+    "rust/src/**",
+    "rust/build.rs",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    "/README.md",
+]
+keywords = ["mceliece", "pqc", "kem", "simd", "no-std"]
+categories = ["cryptography", "no-std", "no-std::no-alloc"]
+
+[package.metadata.docs.rs]
+all-features = true
+
+[lib]
+path = "rust/src/lib.rs"
+
+[features]
+default = ["alloc"]
+# Enables heap-allocated PublicKey and SecretKey wrappers for large Classic McEliece keys.
+alloc = []
+
+[build-dependencies]
+cc = "1"
+
+[lints.rust]
+missing_docs = "deny"
+missing_debug_implementations = "deny"
+missing_copy_implementations = "warn"
+unsafe_op_in_unsafe_fn = "deny"
+unreachable_pub = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+multiple_unsafe_ops_per_block = "deny"
+std_instead_of_core = "deny"
+alloc_instead_of_core = "deny"

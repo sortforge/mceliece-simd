@@ -1,0 +1,13 @@
+build/
+build-*/
+target/
+Cargo.lock
+proofs/.lake/
+*.o
+*.a
+*.so
+*.dylib
+*.dll
+__pycache__/
+*.pyc
+.DS_Store

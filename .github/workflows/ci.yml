@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['LICENSE*', 'CITATION.cff', '.github/dependabot.yml']
+  pull_request:
+    paths-ignore: ['LICENSE*', 'CITATION.cff', '.github/dependabot.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repo hygiene, version parity, and SUPERCOP sync check
+        run: python3 scripts/check_hygiene.py
+
+  c-x86_64:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build, test, and audit (${{ matrix.cc }})
+        run: |
+          make -j$(nproc) CC=${{ matrix.cc }} lib test
+          if [ "${{ matrix.cc }}" = "clang" ]; then
+            make -j$(nproc) CC=clang test-san
+          fi
+          python3 scripts/audit_ct_binary.py --self-test
+          python3 scripts/audit_ct_binary.py build/mceliece_shake256.o build/mceliece_sort.o
+          python3 scripts/audit_mceliece_ct.py --compilers ${{ matrix.cc }}
+
+  cmake-headers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: CMake static/shared, .dynsym check, install, and C99/C++17 headers
+        run: |
+          cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release
+          cmake --build build-cmake -j$(nproc)
+          ctest --test-dir build-cmake --output-on-failure
+
+          cmake -B build-shared -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON
+          cmake --build build-shared -j$(nproc)
+          ctest --test-dir build-shared --output-on-failure
+          python3 scripts/check_hygiene.py --check-so build-shared/libmceliece_simd.so
+
+          cmake --install build-cmake --prefix build-prefix
+          test -f build-prefix/include/mceliece_simd.h
+          test -f build-prefix/lib/pkgconfig/mceliece-simd.pc || test -f build-prefix/lib64/pkgconfig/mceliece-simd.pc
+
+          printf '#include "mceliece_simd.h"\nint main(void){return 0;}\n' | gcc -x c -std=c99 -Wall -Wextra -Werror -Wpedantic -Iinclude -fsyntax-only -
+          printf '#include "mceliece_simd.h"\nint main(){return 0;}\n' | g++ -x c++ -std=c++17 -Wall -Wextra -Werror -Wpedantic -Iinclude -fsyntax-only -
+
+  c-arm64:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native ARM64 NEON C99 library + full 4/4 KEM round-trips
+        run: |
+          make -j$(sysctl -n hw.ncpu) lib test
+          make -j$(sysctl -n hw.ncpu) test-san
+
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: fmt, clippy, rustdoc, alloc + no_alloc tests
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets -- -D warnings
+          cargo clippy --all-targets --no-default-features -- -D warnings
+          cargo doc --no-deps
+          cargo test
+          cargo test --no-default-features
+
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4 toolchain
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build Lean 4 proofs & verify standard axioms
+        run: |
+          cd proofs && lake build
+          cd .. && python3 scripts/check_lean_axioms.py

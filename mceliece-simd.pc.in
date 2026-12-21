@@ -1,0 +1,9 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=@MCELIECE_SIMD_PC_LIBDIR@
+includedir=@MCELIECE_SIMD_PC_INCLUDEDIR@
+
+Name: mceliece-simd
+Description: Constant-time SIMD Classic McEliece KEM (AVX-512 and ARM64 NEON)
+Version: @PROJECT_VERSION@
+Libs: -L${libdir} -lmceliece_simd
+Cflags: -I${includedir}
