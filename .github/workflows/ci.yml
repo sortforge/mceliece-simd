@@ -16,7 +16,7 @@ jobs:
   hygiene:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Repo hygiene, version parity, and SUPERCOP sync check
         run: python3 scripts/check_hygiene.py
 
@@ -27,7 +27,7 @@ jobs:
       matrix:
         cc: [gcc, clang]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build, test, and audit (${{ matrix.cc }})
         run: |
           make -j$(nproc) CC=${{ matrix.cc }} lib test
@@ -41,7 +41,7 @@ jobs:
   cmake-headers:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: CMake static/shared, .dynsym check, install, and C99/C++17 headers
         run: |
           cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/build-prefix"
@@ -63,7 +63,7 @@ jobs:
   c-arm64:
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Native ARM64 NEON C99 library + full 4/4 KEM round-trips
         run: |
           make -j$(sysctl -n hw.ncpu) lib test
@@ -76,7 +76,7 @@ jobs:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: fmt, clippy, rustdoc, alloc + no_alloc tests
         env:
           RUSTDOCFLAGS: -D warnings
@@ -91,7 +91,7 @@ jobs:
   lean:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install elan & Lean 4 toolchain
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
