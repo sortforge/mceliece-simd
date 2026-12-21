@@ -1,6 +1,6 @@
 /*
  * Vendored ttsort ARM64 NEON constant-time int32 sorter for Classic McEliece controlbits.
- * Strictly isolated inside supercop_kem/ with CRYPTO_NAMESPACE isolation (zero edits to core libttsort.a).
+ * Self-contained under crypto_kem/ with CRYPTO_NAMESPACE isolation.
  */
 #if !defined(__aarch64__) && !defined(_M_ARM64)
 #error "ttsort_neon_i32 requires AArch64 NEON"

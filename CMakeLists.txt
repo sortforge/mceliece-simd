@@ -67,8 +67,7 @@ if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|amd64)$" AND NOT MSVC)
             target_sources(mceliece_simd PRIVATE "${SRC}")
             set_source_files_properties("${SRC}" PROPERTIES
                 INCLUDE_DIRECTORIES "${P_DIR};${CMAKE_CURRENT_SOURCE_DIR}/src/shim"
-                COMPILE_DEFINITIONS "CRYPTO_NAMESPACE(s)=mceliece_simd_${P}_avx512_##s"
-                COMPILE_OPTIONS "-mavx512f;-mavx512vl;-mavx512dq;-mavx512bw;-mavx2;-mbmi2;-mpopcnt"
+                COMPILE_OPTIONS "-DCRYPTO_NAMESPACE(s)=mceliece_simd_${P}_avx512_##s;-mavx512f;-mavx512vl;-mavx512dq;-mavx512bw;-mavx2;-mbmi2;-mpopcnt"
             )
         endforeach()
     endforeach()
@@ -87,8 +86,7 @@ elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64|ARM64)$" AND NOT MSVC)
             target_sources(mceliece_simd PRIVATE "${SRC}")
             set_source_files_properties("${SRC}" PROPERTIES
                 INCLUDE_DIRECTORIES "${P_DIR};${CMAKE_CURRENT_SOURCE_DIR}/src/shim"
-                COMPILE_DEFINITIONS "CRYPTO_NAMESPACE(s)=mceliece_simd_${P}_neon_##s"
-                COMPILE_OPTIONS "-Wno-unused-function"
+                COMPILE_OPTIONS "-DCRYPTO_NAMESPACE(s)=mceliece_simd_${P}_neon_##s;-Wno-unused-function"
             )
         endforeach()
     endforeach()
@@ -101,8 +99,16 @@ if(MCELIECE_SIMD_BUILD_TESTS)
     add_test(NAME test_mceliece_simd COMMAND test_mceliece_simd)
 endif()
 
-set(MCELIECE_SIMD_PC_LIBDIR "${CMAKE_INSTALL_FULL_LIBDIR}")
-set(MCELIECE_SIMD_PC_INCLUDEDIR "${CMAKE_INSTALL_FULL_INCLUDEDIR}")
+if(IS_ABSOLUTE "${CMAKE_INSTALL_LIBDIR}")
+    set(MCELIECE_SIMD_PC_LIBDIR "${CMAKE_INSTALL_LIBDIR}")
+else()
+    set(MCELIECE_SIMD_PC_LIBDIR "\${prefix}/${CMAKE_INSTALL_LIBDIR}")
+endif()
+if(IS_ABSOLUTE "${CMAKE_INSTALL_INCLUDEDIR}")
+    set(MCELIECE_SIMD_PC_INCLUDEDIR "${CMAKE_INSTALL_INCLUDEDIR}")
+else()
+    set(MCELIECE_SIMD_PC_INCLUDEDIR "\${prefix}/${CMAKE_INSTALL_INCLUDEDIR}")
+endif()
 configure_file(mceliece-simd.pc.in "${CMAKE_CURRENT_BINARY_DIR}/mceliece-simd.pc" @ONLY)
 
 install(TARGETS mceliece_simd

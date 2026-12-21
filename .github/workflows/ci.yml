@@ -35,7 +35,7 @@ jobs:
             make -j$(nproc) CC=clang test-san
           fi
           python3 scripts/audit_ct_binary.py --self-test
-          python3 scripts/audit_ct_binary.py build/mceliece_shake256.o build/mceliece_sort.o
+          python3 scripts/audit_ct_binary.py build/mceliece_shake256.o build/mceliece_sort.o build/avx512_*.o
           python3 scripts/audit_mceliece_ct.py --compilers ${{ matrix.cc }}
 
   cmake-headers:
@@ -44,7 +44,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: CMake static/shared, .dynsym check, install, and C99/C++17 headers
         run: |
-          cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release
+          cmake -B build-cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/build-prefix"
           cmake --build build-cmake -j$(nproc)
           ctest --test-dir build-cmake --output-on-failure
 
@@ -53,9 +53,9 @@ jobs:
           ctest --test-dir build-shared --output-on-failure
           python3 scripts/check_hygiene.py --check-so build-shared/libmceliece_simd.so
 
-          cmake --install build-cmake --prefix build-prefix
+          cmake --install build-cmake
           test -f build-prefix/include/mceliece_simd.h
-          test -f build-prefix/lib/pkgconfig/mceliece-simd.pc || test -f build-prefix/lib64/pkgconfig/mceliece-simd.pc
+          PKG_CONFIG_PATH="$PWD/build-prefix/lib/pkgconfig:$PWD/build-prefix/lib64/pkgconfig" pkg-config --cflags --libs mceliece-simd
 
           printf '#include "mceliece_simd.h"\nint main(void){return 0;}\n' | gcc -x c -std=c99 -Wall -Wextra -Werror -Wpedantic -Iinclude -fsyntax-only -
           printf '#include "mceliece_simd.h"\nint main(){return 0;}\n' | g++ -x c++ -std=c++17 -Wall -Wextra -Werror -Wpedantic -Iinclude -fsyntax-only -

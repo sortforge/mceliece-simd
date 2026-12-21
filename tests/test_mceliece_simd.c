@@ -4,8 +4,9 @@
  *  - Internal FIPS 202 SHAKE256 NIST vectors (empty, "abc", multi-block)
  *  - Internal constant-time int16/int32/int64 sort (edge cases + randomized)
  *  - Full KEM round-trip, unaligned pointers, tampered implicit rejection,
- *    RNG failure zeroization, and SUPERCOP 20261216 golden checksumsmall
- *    across all 4 parameter sets when running on a supported SIMD CPU.
+ *    and RNG failure zeroization across all 4 parameter sets when running on
+ *    a supported SIMD CPU. (Full SUPERCOP 20261216 golden checksums are run
+ *    via scripts/verify_kat_checksum.py and scripts/verify_mceliece_neon.py.)
  *
  * SPDX-License-Identifier: MIT OR Apache-2.0
  */
@@ -287,7 +288,16 @@ static int test_kem_param(
     if (dec(ss_bad + 1, ct + 1, sk + 1) != MCELIECE_SIMD_OK) return fail("dec implicit reject");
     if (memcmp(ss_bad + 1, ss1 + 1, ss_len) == 0) return fail("tampered ct matched valid ss");
 
-    /* RNG failure zeroes outputs and returns MCELIECE_SIMD_ERR_RNG */
+    /* RNG failure zeroes outputs and returns MCELIECE_SIMD_ERR_RNG for both keypair and enc */
+    memset(pk, 0xCC, pk_len);
+    memset(sk, 0xCC, sk_len);
+    if (kp(pk, sk, failing_rng_cb, NULL) != MCELIECE_SIMD_ERR_RNG)
+        return fail("keypair failing rng did not return ERR_RNG");
+    for (size_t i = 0; i < pk_len; ++i) if (pk[i] != 0) return fail("keypair rng fail did not zero pk");
+    for (size_t i = 0; i < sk_len; ++i) if (sk[i] != 0) return fail("keypair rng fail did not zero sk");
+
+    /* Re-generate a valid keypair for enc RNG failure check */
+    if (kp(pk + 1, sk + 1, rng_cb, &r) != MCELIECE_SIMD_OK) return fail(label);
     memset(ct, 0xCC, ct_len);
     memset(ss1, 0xCC, ss_len);
     if (enc(ct, ss1, pk + 1, failing_rng_cb, NULL) != MCELIECE_SIMD_ERR_RNG)

@@ -171,6 +171,8 @@ const fn map_rc(rc: c_int) -> Result<(), Error> {
 
 /// C-ABI trampoline bridging a Rust closure `FnMut(&mut [u8]) -> Result<(), E>`.
 ///
+/// If `rng` panics, unwinding across the `extern "C"` boundary aborts the process.
+///
 /// # Safety
 ///
 /// `ctx` must point to a valid, uniquely borrowed `F` for the duration of the FFI call,
@@ -187,7 +189,10 @@ where
     let buf = if len == 0 {
         &mut [][..]
     } else {
-        // SAFETY: `out` is non-null and valid for `len` writable bytes from the C kernel.
+        // SAFETY: `out` is non-null and valid for `len` writable bytes from the C kernel;
+        // zero-initialize before constructing `&mut [u8]` because C callers pass uninitialized stack buffers.
+        unsafe { core::ptr::write_bytes(out, 0, len) };
+        // SAFETY: `out` is now initialized and valid for `len` bytes with exclusive access.
         unsafe { slice::from_raw_parts_mut(out, len) }
     };
     if rng(buf).is_ok() {
@@ -235,6 +240,8 @@ macro_rules! define_param_module {
 
             /// Generates a keypair directly into caller-provided buffers (`no_alloc`).
             ///
+            /// A panicking `rng` callback aborts the process rather than unwinding across FFI.
+            ///
             /// # Errors
             ///
             /// Returns [`Error::UnsupportedCpu`] if the CPU lacks AVX-512/NEON, or
@@ -256,6 +263,8 @@ macro_rules! define_param_module {
             }
 
             /// Encapsulates a fresh shared secret into `ct` against `pk` (`no_alloc`).
+            ///
+            /// A panicking `rng` callback aborts the process rather than unwinding across FFI.
             ///
             /// # Errors
             ///

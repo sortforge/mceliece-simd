@@ -59,8 +59,8 @@ For `no_std` builds without an allocator, disable default features (`default-fea
 ## Verification
 
 - **SUPERCOP golden checksums:** All 8 packages (`4 x avx512` and `4 x neon`) match official `supercop-20261216` `checksumsmall` (`-O3`, `-Os`) and `checksumbig` (`-O3`) bit-for-bit, plus unaligned-pointer KAT and tampered-ciphertext implicit-rejection parity.
-- **Constant-time and spill audits:** `scripts/audit_mceliece_ct.py` verifies 192/192 AVX-512 objects across GCC and Clang (`-O3`, `-Os`) for zero secret-dependent branches, zero EVEX masked memory operations, zero vector stack spills, and zero un-namespaced symbol leaks. ARM64 NEON passes 0 CT violations under GCC and Clang and 0 Q-register spills across 156/156 Clang objects.
-- **Valgrind TIMECOP:** `scripts/verify_timecop.py` reports 0 errors across all 4 AVX-512 parameter sets (via SIMDe lowering for Valgrind 3.22 EVEX compatibility) with a verified positive negative-control (`rc=99`).
+- **Constant-time and spill audits:** `scripts/audit_mceliece_ct.py` audits 192/192 standalone SUPERCOP AVX-512 objects across GCC and Clang (`-O3`, `-Os`) against the constant-time ISA allowlist (zero variable-time instructions, zero EVEX masked memory operations), zero vector stack spills, and zero un-namespaced symbol leaks; `make audit` also runs `audit_ct_binary.py` on the standalone library's compiled `mceliece_shake256.o`, `mceliece_sort.o`, and AVX-512 objects. ARM64 NEON passes 0 ISA-allowlist/masked-memory violations under GCC and Clang and 0 Q-register spills across 156/156 Clang objects.
+- **Valgrind TIMECOP:** `scripts/verify_timecop.py` checks dynamic secret-dependent branches and secret-dependent memory accesses across all 4 AVX-512 parameter sets with 0 errors (via SIMDe lowering for Valgrind 3.22 EVEX compatibility) and a verified positive negative-control (`rc=99`).
 - **Formal proofs:** Algebraic identities and Beneš permutation schedules are verified in [Lean 4](proofs/) using only Lean's three standard axioms.
 
 mceliece-simd has not undergone an independent third-party audit.

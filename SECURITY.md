@@ -9,7 +9,7 @@ mceliece-simd implements Classic McEliece key generation, encapsulation, and dec
 
 ## Verification
 
-- **Disassembly & spill audits:** `make audit` checks every AVX-512 translation unit across GCC and Clang (`-O3` and `-Os`) for constant-time machine code, zero EVEX masked memory operands, zero vector stack spills, and strict symbol namespacing.
+- **Disassembly & spill audits:** `make audit` checks compiled library objects (`mceliece_shake256.o`, `mceliece_sort.o`, and backend KEM objects) plus all 192 standalone SUPERCOP AVX-512 objects across GCC and Clang (`-O3` and `-Os`) against the constant-time ISA allowlist (zero variable-time instructions, zero EVEX masked memory operands), zero vector stack spills, and strict symbol namespacing.
 - **Dynamic taint tracking:** `scripts/verify_timecop.py` runs Valgrind TIMECOP across keypair, encapsulation, valid decapsulation, and tampered-ciphertext implicit rejection, alongside a negative control confirming missing `crypto_declassify` annotations are caught.
 - **Sanitizers & KAT parity:** Clang AddressSanitizer + UndefinedBehaviorSanitizer and bit-exact SUPERCOP `checksumsmall` / `checksumbig` checks cover all four parameter sets.
 - **Formal proofs:** Lean 4 proofs in [proofs/](proofs/README.md) cover GF arithmetic identities and Beneš routing schedules with zero `sorry`, `admit`, or custom axioms.

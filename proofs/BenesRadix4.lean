@@ -7,7 +7,7 @@ namespace BenesRadix4
 /-!
 # Radix-4 Fused Dual-Layer Beneš Network & Controlbits Equivalence Proofs
 
-Machine-checked algebraic proofs supporting `supercop_kem/common/mceliece_controlbits_avx512.h` and abstract Radix-4 Beneš schedules:
+Machine-checked algebraic proofs supporting `src/avx512/mceliece_controlbits_avx512.h` and abstract Radix-4 Beneš schedules:
 1. `vpternlogq` (`0xD8` mux and `0x28`/`0x96` XOR-AND-XOR) bit-exactness on `BitVec 64`.
 2. Equivalence of the Radix-4 fused 4-way crossbar (`radix4Asc`, `radix4Desc`) to two
    sequential Radix-2 conditional-swap layers for all 16 4-bit control nibbles `(a0, a1, b0, b1)`

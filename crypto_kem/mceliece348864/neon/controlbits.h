@@ -1,6 +1,6 @@
 /*
  * Constant-time ARM64 NEON Nassimi-Sahni controlbits generation.
- * Backed by vendored ttsort NEON int32 sorter (isolated inside supercop_kem/).
+ * Backed by vendored ttsort NEON int32 sorter (isolated under crypto_kem/).
  */
 #ifndef CONTROLBITS_H
 #define CONTROLBITS_H

@@ -11,6 +11,7 @@ PARAMS      := 348864 348864f 6688128 6688128f
 AVX512_SRCS := benes controlbits decrypt encrypt kem_dec kem_enc kem_keypair pk_gen sk_gen
 NEON_BASE   := benes bm controlbits decrypt encrypt fft fft_tr gf kem_dec kem_enc kem_keypair pk_gen sk_gen transpose ttsort_neon_i32 vec128
 
+SHIM_HDRS   := $(wildcard src/shim/*.h)
 AVX512_ISA  := -mavx512f -mavx512vl -mavx512dq -mavx512bw -mavx2 -mbmi2 -mpopcnt
 
 CORE_OBJS   := build/mceliece_dispatch.o build/mceliece_shake256.o build/mceliece_sort.o
@@ -63,19 +64,19 @@ build/san_mceliece_sort.o: src/mceliece_sort.c | build
 	$(CC) $(SAN_CFLAGS) -Iinclude -c $< -o $@
 
 define GEN_AVX512_RULE
-build/avx512_$(1)_$(2).o: crypto_kem/mceliece$(1)/avx512/$(2).c | build
+build/avx512_$(1)_$(2).o: crypto_kem/mceliece$(1)/avx512/$(2).c $$(wildcard crypto_kem/mceliece$(1)/avx512/*.h) $$(SHIM_HDRS) | build
 	$$(CC) $$(CFLAGS) $$(AVX512_ISA) -Icrypto_kem/mceliece$(1)/avx512 -Isrc/shim \
 		'-DCRYPTO_NAMESPACE(s)=mceliece_simd_$(1)_avx512_##s' -c $$< -o $$@
-build/san_avx512_$(1)_$(2).o: crypto_kem/mceliece$(1)/avx512/$(2).c | build
+build/san_avx512_$(1)_$(2).o: crypto_kem/mceliece$(1)/avx512/$(2).c $$(wildcard crypto_kem/mceliece$(1)/avx512/*.h) $$(SHIM_HDRS) | build
 	$$(CC) $$(SAN_CFLAGS) $$(AVX512_ISA) -Icrypto_kem/mceliece$(1)/avx512 -Isrc/shim \
 		'-DCRYPTO_NAMESPACE(s)=mceliece_simd_$(1)_avx512_##s' -c $$< -o $$@
 endef
 
 define GEN_NEON_RULE
-build/neon_$(1)_$(2).o: crypto_kem/mceliece$(1)/neon/$(2).c | build
+build/neon_$(1)_$(2).o: crypto_kem/mceliece$(1)/neon/$(2).c $$(wildcard crypto_kem/mceliece$(1)/neon/*.h crypto_kem/mceliece$(1)/neon/*.inc crypto_kem/mceliece$(1)/neon/*.data) $$(SHIM_HDRS) | build
 	$$(CC) $$(CFLAGS) -Wno-unused-function -Icrypto_kem/mceliece$(1)/neon -Isrc/shim \
 		'-DCRYPTO_NAMESPACE(s)=mceliece_simd_$(1)_neon_##s' -c $$< -o $$@
-build/san_neon_$(1)_$(2).o: crypto_kem/mceliece$(1)/neon/$(2).c | build
+build/san_neon_$(1)_$(2).o: crypto_kem/mceliece$(1)/neon/$(2).c $$(wildcard crypto_kem/mceliece$(1)/neon/*.h crypto_kem/mceliece$(1)/neon/*.inc crypto_kem/mceliece$(1)/neon/*.data) $$(SHIM_HDRS) | build
 	$$(CC) $$(SAN_CFLAGS) -Wno-unused-function -Icrypto_kem/mceliece$(1)/neon -Isrc/shim \
 		'-DCRYPTO_NAMESPACE(s)=mceliece_simd_$(1)_neon_##s' -c $$< -o $$@
 endef
@@ -99,10 +100,10 @@ test: build/test_mceliece_simd
 test-san: build/test_mceliece_simd_san
 	./build/test_mceliece_simd_san
 
-audit: $(CORE_OBJS)
+audit: $(OBJS)
 	python3 scripts/sync_supercop_dirs.py --check
 	python3 scripts/audit_ct_binary.py --self-test
-	python3 scripts/audit_ct_binary.py build/mceliece_shake256.o build/mceliece_sort.o
+	python3 scripts/audit_ct_binary.py build/mceliece_shake256.o build/mceliece_sort.o $(KEM_OBJS)
 ifeq ($(filter x86_64 amd64,$(TARGET_ARCH)),$(TARGET_ARCH))
 	python3 scripts/audit_mceliece_ct.py
 endif

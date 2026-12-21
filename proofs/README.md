@@ -13,7 +13,7 @@ Zero-dependency Lean 4.37.0 proofs for algebraic identities and permutation-rout
 ## Verification
 
 ```sh
-cd proofs && lake build
+(cd proofs && lake build)
 python3 scripts/check_lean_axioms.py
 ```
 
