@@ -1,20 +1,32 @@
 # Formal Proofs
 
-Zero-dependency Lean 4.37.0 proofs for algebraic identities and permutation-routing schedules used in `mceliece-simd`.
+All formal proofs live in standalone Lean 4 with no external dependencies.
+
+## Scope
+
+- Algebraic identities for GF(2^12) and GF(2^13) arithmetic, bit-slicing invariants, and AVX-512 Beneš lane routing.
+- Abstract Radix-4 Beneš permutation schedules and stage-fusion equivalences used in controlbits generation.
+- ARM64 NEON zero-transpose intra-register Beneš stages against the reference butterfly network.
+
+## Limits
+
+These proofs cover algebraic identities and routing schedules. Compiled binaries are checked separately through SUPERCOP golden checksums, disassembly audits, sanitizers, and Valgrind TIMECOP. See [Security](../SECURITY.md).
+
+## Trust Base
+
+Lean 4 kernel and its three standard axioms: propext, Classical.choice, and Quot.sound, with no sorry, no admit, and no custom axioms.
 
 ## Modules
 
-| Module | What it proves |
-|---|---|
-| `McElieceAvx512` | GF(2^12) and GF(2^13) multiplication/squaring/inversion identities, bit-slicing invariants, and AVX-512 Beneš lane routing equivalences |
-| `BenesRadix4` | Radix-4 fused Beneš permutation schedules and stage-fusion correctness |
-| `McElieceNeonBenes` | ARM64 NEON 32-Q-register zero-transpose Beneš intra-register stages (`s = 0..6`) against the reference butterfly network |
+| Root | Proves |
+| --- | --- |
+| McElieceAvx512 | GF(2^12) and GF(2^13) identities, bit-slicing invariants, and AVX-512 Beneš routing |
+| BenesRadix4 | Radix-4 fused Beneš permutation schedules and stage-fusion correctness |
+| McElieceNeonBenes | ARM64 NEON intra-register Beneš stages against the reference butterfly |
 
-## Verification
+## Reproducing
 
-```sh
+```bash
 (cd proofs && lake build)
 python3 scripts/check_lean_axioms.py
 ```
-
-Every theorem and definition is checked to depend only on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`), with zero `sorry`, `admit`, or custom axioms.
