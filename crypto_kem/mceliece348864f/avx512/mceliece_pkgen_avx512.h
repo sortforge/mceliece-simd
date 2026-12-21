@@ -188,11 +188,9 @@ static inline void mc512_mul5x5_u32(uint32_t p[5], const uint8_t Ainv[5], const 
     }
 }
 
-/* Gather 5 picked rows, compute RREF pivot rows & 32-entry M4RI table for 1 stripe (11 ZMMs = 0 spills, 0 masked mem!) */
-static MC512_NOINLINE void mc512_m4ri_prep_1stripe(
-    __m512i *stripe, int b, int blk_k,
-    const uint16_t r_pick[5], const uint8_t Ainv[5],
-    __m512i *T_lo, __m512i *T_hi)
+/* Leaf gather of 5 picked rows (11 ZMMs, zero calls = 0 ZMM spills across all GCC/Clang versions) */
+static MC512_NOINLINE void mc512_m4ri_gather5(
+    uint32_t out[5], const __m512i *stripe, int b, const uint16_t r_pick[5])
 {
     uint32_t pb0 = (uint32_t)(r_pick[0] >> 4), pl0 = (uint32_t)(r_pick[0] & 15u);
     uint32_t pb1 = (uint32_t)(r_pick[1] >> 4), pl1 = (uint32_t)(r_pick[1] & 15u);
@@ -227,19 +225,34 @@ static MC512_NOINLINE void mc512_m4ri_prep_1stripe(
         a4 = _mm512_xor_si512(a4, _mm512_and_si512(row16, vm4));
     }
 
-    mc512_u32a *raw = (mc512_u32a *)stripe;
+    out[0] = (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl0), a0)));
+    out[1] = (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl1), a1)));
+    out[2] = (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl2), a2)));
+    out[3] = (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl3), a3)));
+    out[4] = (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl4), a4)));
+}
+
+/* Compute RREF pivot rows & 32-entry M4RI table for 1 stripe (zero ZMMs live across calls!) */
+static MC512_NOINLINE void mc512_m4ri_prep_1stripe(
+    __m512i *stripe, int b, int blk_k,
+    const uint16_t r_pick[5], const uint8_t Ainv[5],
+    __m512i *T_lo, __m512i *T_hi)
+{
+    uint32_t picked[5];
     uint32_t g[5] = {0, 0, 0, 0, 0};
     uint32_t piv[5] = {0, 0, 0, 0, 0};
-    if (blk_k > 0) g[0] = raw[b + 0] ^ (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl0), a0)));
-    if (blk_k > 1) g[1] = raw[b + 1] ^ (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl1), a1)));
-    if (blk_k > 2) g[2] = raw[b + 2] ^ (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl2), a2)));
-    if (blk_k > 3) g[3] = raw[b + 3] ^ (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl3), a3)));
-    if (blk_k > 4) g[4] = raw[b + 4] ^ (uint32_t)_mm_cvtsi128_si32(_mm512_castsi512_si128(_mm512_permutexvar_epi32(_mm512_set1_epi32((int)pl4), a4)));
+    mc512_u32a *raw = (mc512_u32a *)stripe;
+    int p;
+
+    mc512_m4ri_gather5(picked, stripe, b, r_pick);
+#if defined(__clang__)
+#pragma clang loop vectorize(disable) unroll(disable)
+#endif
+    for (p = 0; p < blk_k; p++) g[p] = raw[b + p] ^ picked[p];
 
     mc512_mul5x5_u32(piv, Ainv, g, blk_k);
-    int p;
 #if defined(__clang__)
-#pragma clang loop vectorize(disable)
+#pragma clang loop vectorize(disable) unroll(disable)
 #endif
     for (p = 0; p < blk_k; p++) raw[b + p] = piv[p];
     mc512_build_m4ri_tbl5(piv[0], piv[1], piv[2], piv[3], piv[4], T_lo, T_hi);
