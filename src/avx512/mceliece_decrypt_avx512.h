@@ -112,11 +112,15 @@ static MC512_NOINLINE uint16_t mc512_decrypt_check_synd(
     int i, j;
     uint64_t synd_diff = 0;
 #if defined(__clang__)
-#pragma clang loop vectorize(disable)
+#pragma clang loop vectorize(disable) unroll(disable)
 #endif
-    for (i = 0; i < GFBITS; i++)
-        for (j = 0; j < (2 * SYS_T) / 64; j++)
-            synd_diff |= s_priv[i][j] ^ s_priv_cmp[i][j];
+    for (i = 0; i < GFBITS; i++) {
+        for (j = 0; j < (2 * SYS_T) / 64; j++) {
+            uint64_t d = s_priv[i][j] ^ s_priv_cmp[i][j];
+            __asm__ __volatile__("" : "+r"(d));
+            synd_diff |= d;
+        }
+    }
     return (uint16_t)(mc_ct_mask_u64_zero(synd_diff) & 1ULL);
 }
 

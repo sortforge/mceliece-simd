@@ -502,11 +502,14 @@ static MC512_NOINLINE void mc512_fft_tr_3488_radix(uint64_t out[12][2], uint64_t
 
     uint64_t rw[12][2] __attribute__((aligned(16)));
 #if defined(__clang__)
-#pragma clang loop vectorize(disable)
+#pragma clang loop vectorize(disable) unroll(disable)
 #endif
     for (b = 0; b < 12; b++) {
-        rw[b][0] = out64[0][b];
-        rw[b][1] = out64[1][b];
+        uint64_t a0 = out64[0][b];
+        uint64_t a1 = out64[1][b];
+        __asm__ __volatile__("" : "+r"(a0), "+r"(a1));
+        rw[b][0] = a0;
+        rw[b][1] = a1;
     }
 
     for (j = 5; j >= 0; j--) {
@@ -572,7 +575,7 @@ static MC512_NOINLINE void mc512_fft_6688_beta(__m128i pre_v[8][14], const __m12
     }
 }
 
-static MC512_NOINLINE void mc512_fft_6688(__m512i out[16][13], uint64_t in_w[13][2]) {
+static MC512_NOINLINE void mc512_fft_6688_radix(__m128i in[13], uint64_t in_w[13][2]) {
     static const uint64_t rmask[5][2] = {
         {0x8888888888888888ULL, 0x4444444444444444ULL},
         {0xC0C0C0C0C0C0C0C0ULL, 0x3030303030303030ULL},
@@ -580,19 +583,8 @@ static MC512_NOINLINE void mc512_fft_6688(__m512i out[16][13], uint64_t in_w[13]
         {0xFF000000FF000000ULL, 0x00FF000000FF0000ULL},
         {0xFFFF000000000000ULL, 0x0000FFFF00000000ULL}
     };
-    static const unsigned char reversal[64] = {
-         0, 32, 16, 48,  8, 40, 24, 56,
-         4, 36, 20, 52, 12, 44, 28, 60,
-         2, 34, 18, 50, 10, 42, 26, 58,
-         6, 38, 22, 54, 14, 46, 30, 62,
-         1, 33, 17, 49,  9, 41, 25, 57,
-         5, 37, 21, 53, 13, 45, 29, 61,
-         3, 35, 19, 51, 11, 43, 27, 59,
-         7, 39, 23, 55, 15, 47, 31, 63
-    };
-    int i, j, k, b, s;
+    int j, k, b;
 
-    __m128i in[13];
     for (b = 0; b < 13; b++) in[b] = _mm_set_epi64x((long long)in_w[b][1], (long long)in_w[b][0]);
 
     /* 1. Radix conversions on 128-bit vector (scalar u64 avoids Clang XMM spills across vec128_mul) */
@@ -623,103 +615,100 @@ static MC512_NOINLINE void mc512_fft_6688(__m512i out[16][13], uint64_t in_w[13]
             mc512_vec128_mul(in, in, sc);
         }
     }
+}
 
-    /* 2. Precompute beta multiples and broadcast + transpose */
-    union {
-        __m128i v[8][14];
-        __m256i V[8][7];
-    } pre;
+static MC512_NOINLINE void mc512_fft_6688_expand_pair(
+    __m256i out256[32][13], const __m128i in[13],
+    const __m128i pre_v[8][14], const __m256i pre_V[8][7], int i)
+{
+    static const unsigned char reversal[64] = {
+         0, 32, 16, 48,  8, 40, 24, 56,
+         4, 36, 20, 52, 12, 44, 28, 60,
+         2, 34, 18, 50, 10, 42, 26, 58,
+         6, 38, 22, 54, 14, 46, 30, 62,
+         1, 33, 17, 49,  9, 41, 25, 57,
+         5, 37, 21, 53, 13, 45, 29, 61,
+         3, 35, 19, 51, 11, 43, 27, 59,
+         7, 39, 23, 55, 15, 47, 31, 63
+    };
     union {
         __m128i v[64][2];
         __m256i V[64];
     } buf;
+    int j;
 
-    mc512_fft_6688_beta(pre.v, in);
+    if (i != 12)
+        buf.v[0][1] = _mm_unpacklo_epi64(in[i + 1], _mm_xor_si128(in[i + 1], pre_v[6][i + 1]));
+    else
+        buf.v[0][1] = _mm_setzero_si128();
+    buf.v[0][0] = _mm_unpacklo_epi64(in[i + 0], _mm_xor_si128(in[i + 0], pre_v[6][i + 0]));
 
-    __m256i out256[32][13];
-    for (i = 0; i < 13; i += 2) {
-        if (i != 12)
-            buf.v[0][1] = _mm_unpacklo_epi64(in[i + 1], _mm_xor_si128(in[i + 1], pre.v[6][i + 1]));
-        else
-            buf.v[0][1] = _mm_setzero_si128();
-        buf.v[0][0] = _mm_unpacklo_epi64(in[i + 0], _mm_xor_si128(in[i + 0], pre.v[6][i + 0]));
+    #define X256(a, b) _mm256_xor_si256((a), (b))
+    int p = i >> 1;
+    buf.V[1]  = X256(buf.V[0],  pre_V[0][p]);   buf.V[16] = X256(buf.V[0],  pre_V[4][p]);
+    buf.V[3]  = X256(buf.V[1],  pre_V[1][p]);   buf.V[48] = X256(buf.V[16], pre_V[5][p]);
+                                                 buf.V[49] = X256(buf.V[48], pre_V[0][p]);
+    buf.V[2]  = X256(buf.V[0],  pre_V[1][p]);   buf.V[51] = X256(buf.V[49], pre_V[1][p]);
+    buf.V[6]  = X256(buf.V[2],  pre_V[2][p]);   buf.V[50] = X256(buf.V[51], pre_V[0][p]);
+    buf.V[7]  = X256(buf.V[6],  pre_V[0][p]);   buf.V[54] = X256(buf.V[50], pre_V[2][p]);
+    buf.V[5]  = X256(buf.V[7],  pre_V[1][p]);   buf.V[55] = X256(buf.V[54], pre_V[0][p]);
+                                                 buf.V[53] = X256(buf.V[55], pre_V[1][p]);
+    buf.V[4]  = X256(buf.V[0],  pre_V[2][p]);   buf.V[52] = X256(buf.V[53], pre_V[0][p]);
+    buf.V[12] = X256(buf.V[4],  pre_V[3][p]);   buf.V[60] = X256(buf.V[52], pre_V[3][p]);
+    buf.V[13] = X256(buf.V[12], pre_V[0][p]);   buf.V[61] = X256(buf.V[60], pre_V[0][p]);
+    buf.V[15] = X256(buf.V[13], pre_V[1][p]);   buf.V[63] = X256(buf.V[61], pre_V[1][p]);
+    buf.V[14] = X256(buf.V[15], pre_V[0][p]);   buf.V[62] = X256(buf.V[63], pre_V[0][p]);
+    buf.V[10] = X256(buf.V[14], pre_V[2][p]);   buf.V[58] = X256(buf.V[62], pre_V[2][p]);
+    buf.V[11] = X256(buf.V[10], pre_V[0][p]);   buf.V[59] = X256(buf.V[58], pre_V[0][p]);
+    buf.V[9]  = X256(buf.V[11], pre_V[1][p]);   buf.V[57] = X256(buf.V[59], pre_V[1][p]);
+                                                 buf.V[56] = X256(buf.V[57], pre_V[0][p]);
+    buf.V[8]  = X256(buf.V[0],  pre_V[3][p]);   buf.V[40] = X256(buf.V[56], pre_V[4][p]);
+    buf.V[24] = X256(buf.V[8],  pre_V[4][p]);   buf.V[41] = X256(buf.V[40], pre_V[0][p]);
+    buf.V[25] = X256(buf.V[24], pre_V[0][p]);   buf.V[43] = X256(buf.V[41], pre_V[1][p]);
+    buf.V[27] = X256(buf.V[25], pre_V[1][p]);   buf.V[42] = X256(buf.V[43], pre_V[0][p]);
+    buf.V[26] = X256(buf.V[27], pre_V[0][p]);   buf.V[46] = X256(buf.V[42], pre_V[2][p]);
+    buf.V[30] = X256(buf.V[26], pre_V[2][p]);   buf.V[47] = X256(buf.V[46], pre_V[0][p]);
+    buf.V[31] = X256(buf.V[30], pre_V[0][p]);   buf.V[45] = X256(buf.V[47], pre_V[1][p]);
+    buf.V[29] = X256(buf.V[31], pre_V[1][p]);   buf.V[44] = X256(buf.V[45], pre_V[0][p]);
+    buf.V[28] = X256(buf.V[29], pre_V[0][p]);   buf.V[36] = X256(buf.V[44], pre_V[3][p]);
+    buf.V[20] = X256(buf.V[28], pre_V[3][p]);   buf.V[37] = X256(buf.V[36], pre_V[0][p]);
+    buf.V[21] = X256(buf.V[20], pre_V[0][p]);   buf.V[39] = X256(buf.V[37], pre_V[1][p]);
+    buf.V[23] = X256(buf.V[21], pre_V[1][p]);   buf.V[38] = X256(buf.V[39], pre_V[0][p]);
+    buf.V[22] = X256(buf.V[23], pre_V[0][p]);   buf.V[34] = X256(buf.V[38], pre_V[2][p]);
+    buf.V[18] = X256(buf.V[22], pre_V[2][p]);   buf.V[35] = X256(buf.V[34], pre_V[0][p]);
+    buf.V[19] = X256(buf.V[18], pre_V[0][p]);   buf.V[33] = X256(buf.V[35], pre_V[1][p]);
+    buf.V[17] = X256(buf.V[19], pre_V[1][p]);   buf.V[32] = X256(buf.V[33], pre_V[0][p]);
+    #undef X256
 
-        #define X256(a, b) _mm256_xor_si256((a), (b))
-        int p = i >> 1;
-        buf.V[1]  = X256(buf.V[0],  pre.V[0][p]);   buf.V[16] = X256(buf.V[0],  pre.V[4][p]);
-        buf.V[3]  = X256(buf.V[1],  pre.V[1][p]);   buf.V[48] = X256(buf.V[16], pre.V[5][p]);
-                                                     buf.V[49] = X256(buf.V[48], pre.V[0][p]);
-        buf.V[2]  = X256(buf.V[0],  pre.V[1][p]);   buf.V[51] = X256(buf.V[49], pre.V[1][p]);
-        buf.V[6]  = X256(buf.V[2],  pre.V[2][p]);   buf.V[50] = X256(buf.V[51], pre.V[0][p]);
-        buf.V[7]  = X256(buf.V[6],  pre.V[0][p]);   buf.V[54] = X256(buf.V[50], pre.V[2][p]);
-        buf.V[5]  = X256(buf.V[7],  pre.V[1][p]);   buf.V[55] = X256(buf.V[54], pre.V[0][p]);
-                                                     buf.V[53] = X256(buf.V[55], pre.V[1][p]);
-        buf.V[4]  = X256(buf.V[0],  pre.V[2][p]);   buf.V[52] = X256(buf.V[53], pre.V[0][p]);
-        buf.V[12] = X256(buf.V[4],  pre.V[3][p]);   buf.V[60] = X256(buf.V[52], pre.V[3][p]);
-        buf.V[13] = X256(buf.V[12], pre.V[0][p]);   buf.V[61] = X256(buf.V[60], pre.V[0][p]);
-        buf.V[15] = X256(buf.V[13], pre.V[1][p]);   buf.V[63] = X256(buf.V[61], pre.V[1][p]);
-        buf.V[14] = X256(buf.V[15], pre.V[0][p]);   buf.V[62] = X256(buf.V[63], pre.V[0][p]);
-        buf.V[10] = X256(buf.V[14], pre.V[2][p]);   buf.V[58] = X256(buf.V[62], pre.V[2][p]);
-        buf.V[11] = X256(buf.V[10], pre.V[0][p]);   buf.V[59] = X256(buf.V[58], pre.V[0][p]);
-        buf.V[9]  = X256(buf.V[11], pre.V[1][p]);   buf.V[57] = X256(buf.V[59], pre.V[1][p]);
-                                                     buf.V[56] = X256(buf.V[57], pre.V[0][p]);
-        buf.V[8]  = X256(buf.V[0],  pre.V[3][p]);   buf.V[40] = X256(buf.V[56], pre.V[4][p]);
-        buf.V[24] = X256(buf.V[8],  pre.V[4][p]);   buf.V[41] = X256(buf.V[40], pre.V[0][p]);
-        buf.V[25] = X256(buf.V[24], pre.V[0][p]);   buf.V[43] = X256(buf.V[41], pre.V[1][p]);
-        buf.V[27] = X256(buf.V[25], pre.V[1][p]);   buf.V[42] = X256(buf.V[43], pre.V[0][p]);
-        buf.V[26] = X256(buf.V[27], pre.V[0][p]);   buf.V[46] = X256(buf.V[42], pre.V[2][p]);
-        buf.V[30] = X256(buf.V[26], pre.V[2][p]);   buf.V[47] = X256(buf.V[46], pre.V[0][p]);
-        buf.V[31] = X256(buf.V[30], pre.V[0][p]);   buf.V[45] = X256(buf.V[47], pre.V[1][p]);
-        buf.V[29] = X256(buf.V[31], pre.V[1][p]);   buf.V[44] = X256(buf.V[45], pre.V[0][p]);
-        buf.V[28] = X256(buf.V[29], pre.V[0][p]);   buf.V[36] = X256(buf.V[44], pre.V[3][p]);
-        buf.V[20] = X256(buf.V[28], pre.V[3][p]);   buf.V[37] = X256(buf.V[36], pre.V[0][p]);
-        buf.V[21] = X256(buf.V[20], pre.V[0][p]);   buf.V[39] = X256(buf.V[37], pre.V[1][p]);
-        buf.V[23] = X256(buf.V[21], pre.V[1][p]);   buf.V[38] = X256(buf.V[39], pre.V[0][p]);
-        buf.V[22] = X256(buf.V[23], pre.V[0][p]);   buf.V[34] = X256(buf.V[38], pre.V[2][p]);
-        buf.V[18] = X256(buf.V[22], pre.V[2][p]);   buf.V[35] = X256(buf.V[34], pre.V[0][p]);
-        buf.V[19] = X256(buf.V[18], pre.V[0][p]);   buf.V[33] = X256(buf.V[35], pre.V[1][p]);
-        buf.V[17] = X256(buf.V[19], pre.V[1][p]);   buf.V[32] = X256(buf.V[33], pre.V[0][p]);
-        #undef X256
+    mc512_transpose_64x256_sp(buf.V);
 
-        mc512_transpose_64x256_sp(buf.V);
-
-        for (j = 0; j < 32; j++) {
-            __m256i r0 = buf.V[reversal[2 * j + 0]];
-            __m256i r1 = buf.V[reversal[2 * j + 1]];
-            if (i != 12) out256[j][i + 1] = _mm256_permute2x128_si256(r0, r1, 0x31);
-            out256[j][i + 0] = _mm256_permute2x128_si256(r0, r1, 0x20);
-        }
+    for (j = 0; j < 32; j++) {
+        __m256i r0 = buf.V[reversal[2 * j + 0]];
+        __m256i r1 = buf.V[reversal[2 * j + 1]];
+        if (i != 12) out256[j][i + 1] = _mm256_permute2x128_si256(r0, r1, 0x31);
+        out256[j][i + 0] = _mm256_permute2x128_si256(r0, r1, 0x20);
     }
+}
 
-    /* Pack into 16 ZMMs (mc512_concat_256 avoids Clang vinsertf64x4) */
-    for (j = 0; j < 16; j++) {
-        for (b = 0; b < 13; b++) {
-            out[j][b] = mc512_concat_256(out256[2 * j][b], out256[2 * j + 1][b]);
-        }
-    }
+static MC512_NOINLINE void mc512_fft_6688_bfly(__m512i out[16][13]) {
+    static const uint64_t p_0145[8] = {0, 1, 4, 5, 2, 3, 6, 7};
+    __m512i lo[13], hi[13], tmp[13], cpair[13];
+    int i, j, k, b, s;
 
     /* 3. Butterflies: first stage consts[1] */
-    __m512i lo[13], hi[13], tmp[13], cpair[13];
     for (i = 0; i < 16; i += 2) {
-        for (b = 0; b < 13; b++) {
-            __m512i x0 = _mm512_permutexvar_epi64(_mm512_setr_epi64(0,1,4,5, 2,3,6,7), out[i][b]);
-            __m512i x1 = _mm512_permutexvar_epi64(_mm512_setr_epi64(0,1,4,5, 2,3,6,7), out[i + 1][b]);
-            mc512_split_lh(x0, x1, &lo[b], &hi[b]);
-        }
+        mc512_perm_arr(out[i], out[i + 1], p_0145);
+        mc512_split_lh_arr(lo, hi, out[i], out[i + 1]);
         mc512_vec512_bfly_fwd_c256(lo, hi, fft6688_consts256[1]);
-        for (b = 0; b < 13; b++) {
-            __m512i y0, y1;
-            mc512_merge_lh(lo[b], hi[b], &y0, &y1);
-            out[i][b]     = _mm512_permutexvar_epi64(_mm512_setr_epi64(0,1,4,5, 2,3,6,7), y0);
-            out[i + 1][b] = _mm512_permutexvar_epi64(_mm512_setr_epi64(0,1,4,5, 2,3,6,7), y1);
-        }
+        mc512_merge_lh_arr(out[i], out[i + 1], lo, hi);
+        mc512_perm_arr(out[i], out[i + 1], p_0145);
     }
 
     /* Stage i=0 (s=1 in vec256 -> consts[2] between low/high halves of each ZMM) */
     for (i = 0; i < 16; i += 2) {
-        for (b = 0; b < 13; b++) mc512_split_lh(out[i][b], out[i + 1][b], &lo[b], &hi[b]);
+        mc512_split_lh_arr(lo, hi, out[i], out[i + 1]);
         mc512_vec512_bfly_fwd_c256(lo, hi, fft6688_consts256[2]);
-        for (b = 0; b < 13; b++) mc512_merge_lh(lo[b], hi[b], &out[i][b], &out[i + 1][b]);
+        mc512_merge_lh_arr(out[i], out[i + 1], lo, hi);
     }
 
     /* Stages i=1..4 (s512 = 1, 2, 4, 8 in ZMMs) */
@@ -730,10 +719,8 @@ static MC512_NOINLINE void mc512_fft_6688(__m512i out[16][13], uint64_t in_w[13]
             mc512_load_const_pair(cpair, fft6688_consts256[cptr + 2 * k], fft6688_consts256[cptr + 2 * k + 1]);
             for (j = 0; j < 16; j += 2 * s) {
                 mc512_vec512_mul(tmp, out[j + k + s], cpair);
-                for (b = 0; b < 13; b++) {
-                    out[j + k][b]     = _mm512_xor_si512(out[j + k][b], tmp[b]);
-                    out[j + k + s][b] = _mm512_xor_si512(out[j + k + s][b], out[j + k][b]);
-                }
+                mc512_xor_arr(out[j + k], tmp);
+                mc512_xor_arr(out[j + k + s], out[j + k]);
             }
         }
         cptr += 2 * s;
@@ -745,6 +732,31 @@ static MC512_NOINLINE void mc512_fft_6688(__m512i out[16][13], uint64_t in_w[13]
             out[i][b] = _mm512_xor_si512(out[i][b], _mm512_loadu_si512((const __m512i *)fft6688_powers512[i][b]));
         }
     }
+}
+
+static MC512_NOINLINE void mc512_fft_6688(__m512i out[16][13], uint64_t in_w[13][2]) {
+    __m128i in[13];
+    union {
+        __m128i v[8][14];
+        __m256i V[8][7];
+    } pre;
+    __m256i out256[32][13];
+    int i, j, b;
+
+    mc512_fft_6688_radix(in, in_w);
+    mc512_fft_6688_beta(pre.v, in);
+
+    for (i = 0; i < 13; i += 2) {
+        mc512_fft_6688_expand_pair(out256, in, pre.v, pre.V, i);
+    }
+
+    for (j = 0; j < 16; j++) {
+        for (b = 0; b < 13; b++) {
+            out[j][b] = mc512_concat_256(out256[2 * j][b], out256[2 * j + 1][b]);
+        }
+    }
+
+    mc512_fft_6688_bfly(out);
 }
 
 static MC512_NOINLINE void mc512_fft_tr_6688_bfly(__m512i in[16][13]) {
